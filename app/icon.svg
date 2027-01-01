@@ -1,0 +1,10 @@
+<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+  <title>MaterialMatch</title>
+  <!-- Adapted from the top sheet in 21st.dev Layers. See docs/ui-sources.md. -->
+  <defs>
+    <path id="sheet" d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/>
+  </defs>
+  <use href="#sheet" transform="translate(20 12) rotate(-90) scale(1.16 1.04) translate(-12 -7)" fill="#699338"/>
+  <use href="#sheet" transform="translate(9.5 24) rotate(59) scale(1.56 1.26) translate(-12 -7)" fill="#164f36"/>
+  <use href="#sheet" transform="translate(30.5 24) rotate(-59) scale(1.56 1.26) translate(-12 -7)" fill="#164f36"/>
+</svg>

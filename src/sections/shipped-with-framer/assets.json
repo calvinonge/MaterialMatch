@@ -1,0 +1,74 @@
+[
+  {
+    "src": "/craft/loom.webp",
+    "alt": "A weaver working on an intricate red and green rug at a wooden loom",
+    "position": "72% 50%",
+    "medium": "Hand weaving",
+    "title": "Thread by",
+    "accent": "thread"
+  },
+  {
+    "src": "/craft/paper-plane.webp",
+    "alt": "A hand holding a folded yellow paper plane against a blue sky",
+    "position": "32% 50%"
+  },
+  {
+    "src": "/craft/fox.webp",
+    "alt": "Slivers of driftwood form a giant fox among sunlit trees",
+    "position": "55% 35%",
+    "medium": "Driftwood sculpture",
+    "title": "Second",
+    "accent": "nature"
+  },
+  {
+    "src": "/craft/roses.webp",
+    "alt": "Loose brushstrokes of deep pink and green forming roses on paper",
+    "position": "50% 50%"
+  },
+  {
+    "src": "/craft/collage.webp",
+    "alt": "Scissors and a collage made from torn newsprint laid out on denim",
+    "position": "50% 50%"
+  },
+  {
+    "src": "/craft/hanging-birds.webp",
+    "alt": "Red, silver and gold paper birds suspended on threads",
+    "position": "50% 50%"
+  },
+  {
+    "src": "/craft/chisel.webp",
+    "alt": "Hands guiding a chisel through a wooden block surrounded by shavings",
+    "position": "50% 58%"
+  },
+  {
+    "src": "/craft/painter.webp",
+    "alt": "An artist painting a seascape in a sunlit studio",
+    "position": "55% 50%"
+  },
+  {
+    "src": "/craft/quilt.webp",
+    "alt": "Fabric scraps stitched together in a colorful patchwork quilt",
+    "position": "50% 50%"
+  },
+  {
+    "src": "/craft/studio.webp",
+    "alt": "A maker reaching for yarn on shelves arranged by color",
+    "position": "75% 50%",
+    "medium": "Fiber arts",
+    "title": "In living",
+    "accent": "color"
+  },
+  {
+    "src": "/craft/stitch.webp",
+    "alt": "An artist using a punch needle on a patterned textile",
+    "position": "50% 50%"
+  },
+  {
+    "src": "/craft/paper-cranes.webp",
+    "alt": "A flock of origami cranes made from small squares of printed and colored paper",
+    "position": "50% 50%",
+    "medium": "Paper folding",
+    "title": "A thousand",
+    "accent": "wishes"
+  }
+]
