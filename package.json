@@ -1,0 +1,53 @@
+{
+  "name": "materialmatch",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "demo": "npm run db:migrate && npm run db:seed && npm run dev",
+    "dev": "DEMO_MODE=true next dev --hostname 0.0.0.0 --port 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "metrics": "tsx scripts/metrics.ts",
+    "test:backend": "tsx --test tests/backend.test.ts",
+    "dev:clerk": "DEMO_MODE=false next dev --hostname 0.0.0.0 --port 3000",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "test:production": "bash scripts/check-production.sh"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
+    "@fontsource-variable/dm-sans": "^6.0.2",
+    "@fontsource/instrument-serif": "^6.0.1",
+    "@radix-ui/react-dialog": "^1.3.8",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "framer-motion": "^15.1.0",
+    "lucide-react": "^1.98.0",
+    "next": "^16.5.3",
+    "radix-ui": "^1.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
+  }
+}
