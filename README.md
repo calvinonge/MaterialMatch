@@ -8,10 +8,10 @@ A Singapore marketplace for surplus wood, fabric and paper. Artists, students an
 
 ## Quick start
 
-Use **Node.js 24** and npm in a Bash-compatible shell. The demo includes five fictional suppliers, 15 listings and two buyer accounts. **No Clerk keys are required.**
+Use **Node.js 24** and npm in a Bash-compatible shell. The demo includes 15 fictional suppliers, 45 listings and three buyer accounts. **No Clerk keys are required.**
 
 ```sh
-git clone https://github.com/calvinonge/MaterialMatch.git
+git clone https://github.com/kennyong-del/MaterialMatch.git
 cd MaterialMatch
 npm ci
 npm run demo
@@ -53,6 +53,14 @@ Price the entire lot at S$24, choose a future pickup window, preview and publish
 
 To repeat the demo, duplicate the sold listing or [start with a fresh data directory](docs/backend.md#local-data). Sample pickup windows span the two weeks after first seeding.
 
+## Public examples and local demo
+
+In Clerk mode, the storefront shows real listings first and a labeled collection of 45 samples below them. Visitors can search 15 examples per category, explore the fictional workshops and preview a pickup. Signed-in users can bookmark samples. Examples never create supplier accounts, hold real stock or contribute to sales metrics. Set `MATERIALMATCH_SAMPLES=false` to hide them.
+
+Deploy with Node 24, `npm ci && npm run build` and `npm start`. Configure [Clerk login](docs/clerk.md), and keep `MATERIALMATCH_DATA_DIR` on a persistent disk. The API runs migrations on first access. The public samples ship with the site and need no seed command.
+
+For the full local simulation, `npm run demo` creates an isolated set of reservable demo materials. Use **Buyer · Sample pickup history** to see example saves and pending, accepted and cancelled requests. **Buyer** and **Second buyer** start with empty histories.
+
 ## How the marketplace works
 
 - **Fit** — Wood dimensions apply to individual pieces. Rotation is opt-in. Fabric must meet a continuous length. Paper filters cover dimensions, weight and sheet count.
@@ -76,7 +84,7 @@ npm run build
 npm run test:production
 ```
 
-The production check expects a build without Clerk credentials. It verifies that the marketplace API and demo sign-in are blocked. Live email-code authentication still needs an owner's Clerk application and [manual verification](docs/clerk.md).
+The production check expects a build without Clerk credentials. It verifies that the marketplace API and demo sign-in are blocked. Live password and email-code authentication still needs an owner's Clerk application and [manual verification](docs/clerk.md).
 
 ## Design and credits
 
