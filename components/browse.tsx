@@ -53,7 +53,7 @@ export function Grid({ a, list, query = '' }: { a: Actions; list: Listing[]; que
   const f = new URLSearchParams(query)
   return (
     <div className="inventory">
-      {list.map((l) => {
+      {list.map((l, index) => {
         const href = '/material/' + l.id + (query ? '?' + query : '')
         const first = l.pieces[0],
           w = future(l, a.now).find((w) => !f.has('date') || day(w.start) === f.get('date'))
@@ -78,7 +78,13 @@ export function Grid({ a, list, query = '' }: { a: Actions; list: Listing[]; que
               }}
             >
               <div className="photo">
-                <Photo src={l.photos[0]} alt={l.title} />
+                <Photo
+                  src={l.photos[0]}
+                  alt={l.title}
+                  loading={index < 4 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+                {l.sample && <Badge className="sample-tag">Sample</Badge>}
                 {l.status !== 'active' ? (
                   <Badge>{status[l.status]}</Badge>
                 ) : (
@@ -104,7 +110,8 @@ export function Grid({ a, list, query = '' }: { a: Actions; list: Listing[]; que
               <div className="meta">
                 <MapPin />
                 {l.area}
-                {w && (
+                {l.sample && <span>· {l.supplier}</span>}
+                {w && !l.sample && (
                   <>
                     <Calendar />
                     {date(w.start)}
@@ -150,6 +157,8 @@ export function Browse({
   const lookup = (filter: URLSearchParams) =>
     results(a.state.listings, filter, a.now, saved ? a.state.saved : undefined)
   const list = lookup(f),
+    real = list.filter((l) => !l.sample),
+    samples = list.filter((l) => l.sample),
     current = draft || f,
     cat = current.get('category') as Category
   const update = (k: string, val: string) => edit(change(current, k, val))
@@ -235,7 +244,21 @@ export function Browse({
         </div>
       )}
       {list.length ? (
-        <Grid a={a} list={list} query={query} />
+        <>
+          {real.length > 0 && <Grid a={a} list={real} query={query} />}
+          {samples.length > 0 && (
+            <section className="samples" aria-label="Sample materials">
+              <div className="sample-caption">
+                <Heading level={2}>Sample materials</Heading>
+                <Text>
+                  {samples.length} {samples.length === 1 ? 'example' : 'examples'} from fictional workshops.
+                  Try the filters or preview a pickup.
+                </Text>
+              </div>
+              <Grid a={a} list={samples} query={query} />
+            </section>
+          )}
+        </>
       ) : saved && !a.state.saved.length ? (
         <Empty
           title="Nothing saved yet"

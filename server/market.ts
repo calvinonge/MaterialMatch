@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { Listing, Material, Pickup, Profile, State, WindowSlot } from '../lib/types'
 import { currency } from '../lib/market'
 import { write } from './database'
+import { sampleListings } from './catalog'
 import { check, MarketError } from './errors'
 import * as validate from './validation'
 
@@ -73,7 +74,7 @@ function listing(row: Stock, viewer: string | null, now: string): Listing {
   }
 }
 
-function state(db: DatabaseSync, user: string | null, now: string): State {
+function state(db: DatabaseSync, user: string | null, now: string, showSamples: boolean): State {
   const rows = db.prepare('SELECT * FROM inventory ORDER BY created DESC, id').all() as Stock[]
   const result: State = {
     listings: rows.map((row) => listing(row, user, now)),
@@ -83,12 +84,19 @@ function state(db: DatabaseSync, user: string | null, now: string): State {
     buying: [],
     selling: [],
   }
+  if (showSamples) result.listings.push(...sampleListings(now))
   if (!user) return result
   result.profile = profile(db, user) ?? null
   result.saved = db
     .prepare('SELECT listing FROM saves WHERE buyer=? ORDER BY rowid DESC')
     .all(user)
     .map((row) => String(row.listing))
+  if (showSamples) {
+    const bookmarks = db.prepare('SELECT sample FROM sample_saves WHERE buyer=?').all(user)
+    for (const { sample } of bookmarks) {
+      if (result.listings.some((l) => l.sample && l.id === sample)) result.saved.push(String(sample))
+    }
+  }
   const reservations = db
     .prepare(
       `
@@ -226,6 +234,7 @@ function reserve(db: DatabaseSync, actor: string, body: unknown, now: string) {
     version,
     window: { start, end },
   } = request
+  check(!listingId.startsWith('sample-'), 'Sample listings cannot be reserved.', 409)
   const prior = db.prepare('SELECT * FROM pickups WHERE buyer=? AND request_id=?').get(actor, requestId)
   if (prior) {
     check(
@@ -328,7 +337,8 @@ export function market(
   actor: string | null,
   path: string[],
   body?: unknown,
-  clock = Date.now
+  clock = Date.now,
+  showSamples = false
 ): State {
   return write(db, () => {
     // Read the clock only after acquiring the write lock. An expired hold can
@@ -340,21 +350,29 @@ export function market(
     )
     const [resource, id] = path
     check(path.length <= 2, 'Unknown endpoint.', 404)
-    if (resource === 'state' && !id) return state(db, actor, now)
+    if (resource === 'state' && !id) return state(db, actor, now, showSamples)
     check(actor, 'Sign in to continue.', 401)
     if (resource === 'profile' && !id) saveProfile(db, actor, body)
     else if (resource === 'listings') saveListing(db, actor, id, body, now)
     else if (resource === 'save' && !id) {
       const { listingId, saved } = validate.save.parse(body)
-      inventory(db, listingId)
-      const sql = saved
-        ? 'INSERT OR IGNORE INTO saves VALUES (?, ?)'
-        : 'DELETE FROM saves WHERE buyer=? AND listing=?'
-      db.prepare(sql).run(actor, listingId)
+      if (listingId.startsWith('sample-')) {
+        check(showSamples && sampleListings(now).some((l) => l.id === listingId), 'Sample not found.', 404)
+        const sql = saved
+          ? 'INSERT OR IGNORE INTO sample_saves VALUES (?, ?)'
+          : 'DELETE FROM sample_saves WHERE buyer=? AND sample=?'
+        db.prepare(sql).run(actor, listingId)
+      } else {
+        inventory(db, listingId)
+        const sql = saved
+          ? 'INSERT OR IGNORE INTO saves VALUES (?, ?)'
+          : 'DELETE FROM saves WHERE buyer=? AND listing=?'
+        db.prepare(sql).run(actor, listingId)
+      }
     } else if (resource === 'pickups') {
       if (id) transition(db, actor, id, body, now)
       else reserve(db, actor, body, now)
     } else throw new MarketError('Unknown endpoint.', 404)
-    return state(db, actor, now)
+    return state(db, actor, now, showSamples)
   })
 }

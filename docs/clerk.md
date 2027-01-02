@@ -1,13 +1,23 @@
-# Connect Clerk later
+# Email login on MaterialMatch
 
-The seeded demo uses development-only accounts. The project includes the official Clerk Next.js SDK and a custom email-code experience using the same sourced controls as the marketplace. Live delivery and authentication have not been tested.
+## Configure Clerk
 
-1. Create one Clerk application for both buyers and suppliers. Choose open sign-up. In User & authentication, require an email address and select email verification codes for both verification at sign-up and sign-in. Disable password requirements. Keep usernames, phone numbers, names, legal acceptance, organization selection and additional session tasks optional or disabled for this email-only flow. See [Clerk's combined flow](https://clerk.com/docs/guides/development/custom-flows/authentication/sign-in-or-up).
-2. Configure your permitted app origins and production domain for your own deployment. Keep Clerk's protection settings for your environment. The installed hooks let Clerk handle interactive browser challenges. A CAPTCHA mount is available for legacy protection. See [Clerk challenges and blocks](https://clerk.com/docs/js-frontend/guides/development/custom-flows/authentication/bot-sign-up-protection).
-3. For local testing copy `.env.example` to `.env.local`. Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the same app. Keep the secret only on the server. In ParaDev, put these keys under Settings → Environments → MaterialMatch → Variables. Use a new persistent `MATERIALMATCH_DATA_DIR` for Clerk users. Demo owners cannot be used by real accounts.
-4. Stop the demo and run `npm run db:migrate` with the chosen data directory exported to the shell, then `npm run dev:clerk`. The server also migrates on first read. For production set the keys at build and runtime, use a clean database, skip the demo seed, and run `npm run build` followed by `npm start`. The cloud startup config intentionally runs the keyless demo. Switch its terminal to `npm run dev:clerk` and remove demo seeding if converting it to a Clerk workspace.
-5. Test with two inboxes you control. Verify registration, wrong and expired codes, resend, challenge handling, returning sign-in, save after authentication, restoring a pickup review, sign-out and session revocation. Verify the buyer cannot edit the other account's listings. Try an interrupted sign-in and make sure it never submits a request.
+1. Select the MaterialMatch application and the instance for this deployment in the [Clerk dashboard](https://dashboard.clerk.com/). Under **User & authentication**, enable email as an identifier, password sign-in and email verification codes for sign-in and sign-up. Select open registration if visitors can create their own accounts. The combined email-code registration flow needs open registration.
+2. Set the appropriate application domain and permitted origins. Use matching publishable and secret keys for that instance. Keep required multifactor checks enabled. Users with a passwordless account can still choose **Use an email code**.
+3. Supply `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` at build time and runtime, and `CLERK_SECRET_KEY` on the server. Never commit keys. For local testing use `.env.local`, a clean `MATERIALMATCH_DATA_DIR`, and `npm run dev:clerk`.
+4. On Render, use Node 24 and a persistent writable data directory. Back up existing storage before changing it. Build with `npm ci && npm run build`, then start with `npm start`. Rebuild after changing the publishable key. Leave the development demo and its database out of production. The app runs pending SQL migrations on first request.
 
-`proxy.ts`, `app/layout.tsx` and `lib/auth.ts` select and enforce the authentication mode. `components/access.tsx` starts email sign-in with `signUpIfMissing`, verifies the code, transfers to sign-up if necessary, and finalizes the session. The flow supports email verification and authenticator codes for additional checks. Unsupported factors, missing requirements and pending session tasks stop completion. Additional onboarding flows would need corresponding controls before enabling those settings. Supplier ownership lives in the marketplace database, keyed by the verified subject.
+## Sign-in behavior
 
-Production ignores demo mode and demo cookies. Missing keys return a configuration notice and HTTP 503 for API requests. No real Clerk application or keys were created in this workspace.
+The first screen accepts an email address and password. **Use an email code** and **Create account** share a verified email flow. If Clerk transfers a new user to sign-up, the app collects required name or password fields. Clerk handles additional requirements, recovery and pending session tasks. Required device checks and multifactor challenges remain in place.
+
+The navigation callback in `finalize` can run before Clerk finishes activating a session. The app waits for completion and an active session, then compares its user with the result of `/api/state`. It retries a temporarily anonymous response and stops on a different account. A save resumes once. A pickup returns to review and requires confirmation. Closing the dialog clears the pending action.
+
+## Verify with test accounts
+
+- Use a returning account to check password login, an incorrect password and sign-out. Choose email code for a passwordless account. Try an incorrect code, resend, transfer a new account and complete any required fields.
+- Open **Saved** and **List materials** while signed out. Check that signing in returns to the requested page. Try a heart on a material and verify one save after reload.
+- Test a live listing with two controlled accounts. Confirm the pickup review waits for explicit submission, and verify the seller can approve and record the handover. Check a sample separately. It should show **Preview pickup** and create no request.
+- Confirm that a cancelled login, a revoked session and a different account cannot submit a previous request. Test private browsing and a mobile browser.
+
+See Clerk’s [password flow](https://clerk.com/docs/guides/development/custom-flows/authentication/email-password), [combined email-code flow](https://clerk.com/docs/guides/development/custom-flows/authentication/sign-in-or-up), [session activation](https://clerk.com/docs/nextjs/reference/types/set-active-params) and [session tasks](https://clerk.com/docs/guides/development/custom-flows/authentication/session-tasks).

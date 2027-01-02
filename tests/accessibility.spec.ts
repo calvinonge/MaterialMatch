@@ -155,7 +155,7 @@ test('landing page connects maker and workshop journeys to current inventory', a
     'aria-pressed',
     'true'
   )
-  await expect(page.locator('.item')).toHaveCount(6)
+  await expect(page.locator('.item')).toHaveCount(15)
   await audit(page, 'Linked inventory')
   await page.getByRole('banner').getByRole('link', { name: 'MaterialMatch' }).click()
   await feature.getByRole('button', { name: 'Previous feature' }).click()
@@ -165,7 +165,7 @@ test('landing page connects maker and workshop journeys to current inventory', a
   await visit(page, '/about', 'Narrow landing page')
   await page.getByRole('button', { name: 'Shop materials' }).click()
   await expect(page).toHaveURL(/\/browse$/)
-  await expect(page.locator('.item')).toHaveCount(15)
+  await expect(page.locator('.item')).toHaveCount(45)
   expect(errors).toEqual([])
 })
 
@@ -231,7 +231,7 @@ test('art showcase moves oppositely, pauses, and opens current stock', async ({ 
   await expect.poll(async () => (await positions())[0]).toBeLessThan(paused[0])
   await section.getByRole('link', { name: 'Find materials' }).click()
   await expect(page).toHaveURL(/\/browse$/)
-  await expect(page.locator('.item')).toHaveCount(15)
+  await expect(page.locator('.item')).toHaveCount(45)
   await expect(section).toHaveCount(0)
   await page.goto('/')
   await expect(section).toHaveCount(1)

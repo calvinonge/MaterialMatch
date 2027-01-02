@@ -1,4 +1,12 @@
-# Demo verification
+# Verification
+
+## Email sign-in and sample materials · 2 January 2027
+
+Local checks used Node 24, Chromium and isolated SQLite databases. Lint, type checking, 19 tests, 11 browser tests, the production build and the production check without Clerk keys passed. The tests check that anonymous visitors can browse 15 photographed examples per category, sample bookmarks are private, and pickup previews never reserve stock. The existing demo flow still covers a real inventory change in the isolated database.
+
+A separate browser check simulated the Clerk SDK. It exercised password errors, a delayed session, an initially anonymous API response, email code retries, a new sign-up with a required password and a second factor. A pending save ran once. A pending pickup opened for review and made no request. Live Clerk authentication still needs the [deployment checks](clerk.md#verify-with-test-accounts).
+
+## Original demo · 1 January 2027
 
 Run in the existing Linux ParaDev workspace on 1 January 2027 with Node 24 and Chrome. All buyer and supplier changes in the tests used isolated databases. The port 3000 preview was checked separately with 15 active listings and five fictional suppliers.
 

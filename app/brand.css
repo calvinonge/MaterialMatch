@@ -304,6 +304,51 @@ button.sun-action,
 .toolbar {
   margin-bottom: 23px;
 }
+.inventory + .samples {
+  margin-top: 44px;
+}
+.sample-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 0 0 19px;
+}
+.sample-caption h2 {
+  font-size: 1.14rem;
+  letter-spacing: -0.025em;
+}
+.sample-caption p,
+.sample-note {
+  color: #46604f;
+  font-size: 0.9rem;
+}
+.sample-note {
+  border-left: 3px solid #acc9a1;
+  padding-left: 12px;
+}
+.photo [data-slot='badge'].sample-tag {
+  top: 12px;
+  bottom: auto;
+  border-radius: 20px;
+  background: #fcfcf8f5;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+@media (max-width: 640px) {
+  .photo [data-slot='badge'].sample-tag {
+    top: 8px;
+    left: 8px;
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+  .summary .row {
+    flex-wrap: wrap;
+  }
+  .sample-caption p {
+    font-size: 0.84rem;
+  }
+}
 .inventory {
   gap: 36px clamp(18px, 1.5vw, 26px);
 }

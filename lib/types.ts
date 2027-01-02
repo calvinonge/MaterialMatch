@@ -16,6 +16,7 @@ export type Material = {
   windows: WindowSlot[]
 }
 export type Listing = Material & {
+  sample?: true
   id: string
   supplier: string
   area: string

@@ -17,6 +17,7 @@ import {
   Package,
   Store,
 } from '@/components/ui'
+import { readMarketplace, signedInState } from '@/lib/session'
 import { city } from '@/lib/market'
 import type { State } from '@/lib/types'
 import { Browse } from './browse'
@@ -39,9 +40,7 @@ export default function Marketplace({ mode }: { mode: Mode }) {
   const refresh = useCallback(async () => {
     const id = ++seq.current
     try {
-      const res = await fetch('/api/state', { cache: 'no-store' })
-      if (!res.ok) throw Error('Could not load materials. Check your connection and retry.')
-      const data: State = await res.json()
+      const data = await readMarketplace()
       if (seq.current === id) {
         adopt(data)
         tick(Date.now())
@@ -55,29 +54,35 @@ export default function Marketplace({ mode }: { mode: Mode }) {
     if (mode === 'disabled') return
     function restore() {
       go(path())
+      intent.current = null
       login(false)
       fail('')
       const y = history.state?.mmY || 0
       requestAnimationFrame(() => window.scrollTo(0, y))
     }
+    window.addEventListener('popstate', restore)
     history.scrollRestoration = 'manual'
     const initial = setTimeout(() => {
       go(path())
       void refresh()
     }, 0)
+    return () => {
+      clearTimeout(initial)
+      window.removeEventListener('popstate', restore)
+    }
+  }, [refresh, mode])
+  useEffect(() => {
+    if (mode === 'disabled' || auth) return
     function update() {
       if (!document.hidden) void refresh()
     }
     const timer = setInterval(update, 7000)
     window.addEventListener('focus', update)
-    window.addEventListener('popstate', restore)
     return () => {
       clearInterval(timer)
-      clearTimeout(initial)
       window.removeEventListener('focus', update)
-      window.removeEventListener('popstate', restore)
     }
-  }, [refresh, mode])
+  }, [refresh, mode, auth])
   const [pathname, query = ''] = route.split('?')
   const [, page, id] = pathname.split('/')
   useEffect(() => {
@@ -120,25 +125,30 @@ export default function Marketplace({ mode }: { mode: Mode }) {
     adopt(next)
     return next as State
   }
+  function openAccess() {
+    // Ignore an earlier poll if it arrives while signing in or switching accounts.
+    if (state) seq.current++
+    login(true)
+  }
   function requireUser(fn: () => void) {
     if (!state?.user) {
       intent.current = fn
-      login(true)
+      openAccess()
     } else fn()
   }
-  async function done() {
-    const data = await refresh()
-    if (!data?.user) {
-      fail('Sign-in did not complete. Please try again.')
-      return
-    }
+  async function done(expected: string, signal: AbortSignal) {
+    seq.current++
+    const data = await signedInState(expected, signal)
+    if (signal.aborted) return
+    seq.current++
+    adopt(data)
+    tick(Date.now())
+    fail('')
     login(false)
-    if (state?.user && state?.user !== data.user) {
-      navigate('/')
-      return
-    }
-    intent.current?.()
+    const resume = intent.current
     intent.current = null
+    if (state?.user && state.user !== data.user) navigate('/')
+    else resume?.()
   }
   function content() {
     if (mode === 'disabled')
@@ -173,7 +183,7 @@ export default function Marketplace({ mode }: { mode: Mode }) {
           title="Sign in to continue"
           detail="Use one account to buy and sell materials."
           label="Sign in"
-          action={() => login(true)}
+          action={() => openAccess()}
         />
       )
     if (page === 'saved') return <Browse a={a} query={query} saved />
@@ -248,7 +258,7 @@ export default function Marketplace({ mode }: { mode: Mode }) {
                   variant="outline"
                   className="sign"
                   aria-label={state?.user ? 'Account' : 'Sign in'}
-                  onClick={() => login(true)}
+                  onClick={() => openAccess()}
                 >
                   <User />
                   <span>{state?.user ? 'Account' : 'Sign in'}</span>

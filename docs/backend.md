@@ -2,7 +2,7 @@
 
 ## Local data
 
-Run `npm run db:migrate` and `npm run db:seed` from the repository root. The first applies SQL files in filename order and records them in `migrations`. The second creates missing fictional records. Repeating the commands preserves edits, saves, completed pickups and stock levels. The seed script refuses production mode. Development sign-in supplies the two buyer identities and five workshop identities. Buyer saves and reservations use those subjects directly. No password or email is seeded.
+Run `npm run db:migrate` and `npm run db:seed` from the repository root. The first applies SQL files in filename order and records them in `migrations`. The second creates missing fictional records. Repeating the commands preserves edits, saves, completed pickups and stock levels. The seed script refuses production mode. Development sign-in supplies three buyer identities and fifteen workshop identities. Buyer saves and reservations use those subjects directly. No password or email is seeded.
 
 Use Node 24 with a persistent, writable local directory. `MATERIALMATCH_DATA_DIR` defaults to `.data`. It contains `market.sqlite`, SQLite's journal files, the development cookie signing key when demo sign-in is used, and a `photos` directory. Keep it out of version control and outside the static website. Run only one environment against each directory. Keep production and demo storage separate.
 
@@ -16,6 +16,12 @@ npm run dev
 ```
 
 New seed windows use the market timezone and start over the following two weeks. Set the city, currency and timezone in `lib/market.ts` before seeding. Prices assume a two-decimal currency. Changing currency requires repricing the stock. Length, width and thickness are in millimetres, paper weight in gsm and timestamps in UTC. The browser displays pickup times in the configured market timezone.
+
+## Public samples
+
+Clerk mode includes a separate catalog of examples from `server/catalog.ts`. Each example has a `sample-` ID and a `sample: true` marker. The four illustrative collection times roll forward at Singapore midnight. An example’s price and stock are for preview only. The API rejects requests to reserve examples, and they have no matching supplier, inventory or order rows. Bookmarks use the per-buyer `sample_saves` table. Setting `MATERIALMATCH_SAMPLES=false` hides samples and their bookmarks without deleting any data.
+
+In local demo mode, the same catalog is copied into a development database with ordinary stock IDs and simulated workshop owners. The seed command also prepares a third demo buyer with four saves and three examples of pickup states. Demo mode and its sign-in endpoint remain unavailable in production.
 
 ## Ownership, availability and handover
 

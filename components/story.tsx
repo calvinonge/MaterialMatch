@@ -238,7 +238,9 @@ export function About({ a }: { a: Actions }) {
         </Heading>
         <div className="collection-grid">
           {categories.map((c) => {
-            const n = a.state.listings.filter((l) => l.category === c && l.status === 'active').length
+            const items = a.state.listings.filter((l) => l.category === c && l.status === 'active')
+            const n = items.filter((l) => !l.sample).length
+            const samples = items.length - n
             const href = '/browse?category=' + c
             return (
               <Card key={c}>
@@ -257,7 +259,9 @@ export function About({ a }: { a: Actions }) {
                     <div>
                       <Heading level={3}>{c}</Heading>
                       <Text>
-                        {n} {n === 1 ? 'listing' : 'listings'}
+                        {(n > 0 || !samples) && n + (n === 1 ? ' listing' : ' listings')}
+                        {n > 0 && samples > 0 && ' · '}
+                        {samples > 0 && samples + ' samples'}
                       </Text>
                     </div>
                     <ArrowSwap />

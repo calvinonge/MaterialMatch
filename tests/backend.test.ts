@@ -43,12 +43,12 @@ function request(item: Listing, quantity = 1, requestId = 'demo-one') {
   }
 }
 
-test('five suppliers, five pilot cases, matching pieces, orientation, budget and continuous cuts', (t) => {
+test('fifteen suppliers, five pilot cases, matching pieces, orientation, budget and continuous cuts', (t) => {
   const { db, run, stock } = setup(t)
   seed(db, now + day)
   const all = run(null).listings
-  assert.equal(all.length, 15)
-  assert.equal(new Set(all.map((l) => l.supplier)).size, 5)
+  assert.equal(all.length, 45)
+  assert.equal(new Set(all.map((l) => l.supplier)).size, 15)
   for (const listing of all) assert.equal(all.filter((l) => l.supplier === listing.supplier).length, 3)
   const job = new URLSearchParams('category=Wood&length=600&width=400&thickness=18&count=2')
   assert.deepEqual(

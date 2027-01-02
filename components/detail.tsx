@@ -61,7 +61,11 @@ export function Detail({
   const unavailable = l.status !== 'active' || !windows.length
   const others = a.state.listings
     .filter((item) => item.status === 'active' && item.id !== l.id)
-    .sort((i, j) => Number(j.category === l.category) - Number(i.category === l.category))
+    .sort(
+      (i, j) =>
+        Number(!!i.sample) - Number(!!j.sample) ||
+        Number(j.category === l.category) - Number(i.category === l.category)
+    )
     .slice(0, 4)
   const canBuy = !l.mine && !preview && !unavailable
   function request() {
@@ -74,12 +78,17 @@ export function Detail({
       window: w,
       requestId: crypto.randomUUID(),
     }
+    if (l.sample) {
+      open(payload)
+      return
+    }
     a.requireUser(() => {
       setError('')
       open(payload)
     })
   }
   async function send() {
+    if (l.sample) return
     setBusy(true)
     try {
       await a.post('/api/pickups', review)
@@ -149,13 +158,24 @@ export function Detail({
         <div className="stack summary">
           <div className="row">
             <Badge>{l.category}</Badge>
+            {l.sample && <Badge>Sample</Badge>}
             {hasDimensions(f) && fit(l, f).pass && <Badge>{fit(l, f).reason}</Badge>}
           </div>
           <Heading>{l.title}</Heading>
+          {l.sample && (
+            <Text className="sample-note">
+              This is an example from a fictional workshop. You can check the fit and price or preview a
+              pickup here.
+            </Text>
+          )}
           <Text className="detail-price">
             {money(l.price)}{' '}
             <span>
-              {l.unit === 'lot' ? 'for the entire lot' : 'per pack · ' + l.available + ' available'}
+              {l.unit === 'lot'
+                ? 'for the entire lot'
+                : l.sample
+                  ? 'per pack'
+                  : 'per pack · ' + l.available + ' available'}
             </span>
           </Text>
           {l.description && <Text>{l.description}</Text>}
@@ -185,6 +205,15 @@ export function Detail({
             {l.area}, {city}
           </Text>
           {l.handling && <Text>{l.handling}</Text>}
+          {l.sample && (
+            <Button
+              variant="link"
+              className="justify-self-start"
+              onClick={() => a.navigate('/browse?q=' + encodeURIComponent(l.supplier))}
+            >
+              More from this workshop
+            </Button>
+          )}
           {unavailable ? (
             <Alert>
               {status[l.status]}.{' '}
@@ -209,7 +238,7 @@ export function Detail({
               )}
               {canBuy ? (
                 <Label>
-                  Pickup window
+                  {l.sample ? 'Example pickup window' : 'Pickup window'}
                   <Select value={w?.start || ''} onChange={(e) => choose(e.target.value)}>
                     {!w && <option value="">Choose a time</option>}
                     {windows.map((t) => (
@@ -227,7 +256,9 @@ export function Detail({
                   </Text>
                 ))
               )}
-              <Text className="subtle">Supplier approval required. Pay the supplier at pickup.</Text>
+              {!l.sample && (
+                <Text className="subtle">Supplier approval required. Pay the supplier at pickup.</Text>
+              )}
             </>
           )}
           {canBuy && (
@@ -240,7 +271,7 @@ export function Detail({
                 onClick={request}
                 disabled={!w || quantity < 1 || !Number.isInteger(quantity) || quantity > l.available}
               >
-                Request pickup
+                {l.sample ? 'Preview pickup' : 'Request pickup'}
               </Button>
             </div>
           )}
@@ -249,17 +280,21 @@ export function Detail({
       </div>
       {!preview && others.length > 0 && (
         <section className="related">
-          <Heading level={2}>More available materials</Heading>
+          <Heading level={2}>More materials</Heading>
           <Grid list={others} a={a} />
         </section>
       )}
       {review && (
         <Modal
-          title="Review your pickup"
+          title={l.sample ? 'Sample pickup' : 'Review your pickup'}
           close={() => {
             if (!busy) open(null)
           }}
-          description="The supplier needs to accept your request."
+          description={
+            l.sample
+              ? 'This preview won’t reserve stock, send a request or take payment.'
+              : 'The supplier needs to accept your request.'
+          }
         >
           <div className="stack">
             <Heading level={3}>
@@ -274,18 +309,32 @@ export function Detail({
               <Calendar size={17} />
               {slot(review.window)}
             </Text>
-            <Text>
-              Pending hold expires {date(expires)} at {time(expires)}.
-            </Text>
+            {!l.sample && (
+              <Text>
+                Pending hold expires {date(expires)} at {time(expires)}.
+              </Text>
+            )}
             <Separator />
             <Heading level={2} className="between">
               Total <span>{money(review.quantity * review.price)}</span>
             </Heading>
-            <Text>Pay the supplier at pickup</Text>
-            {error && <Alert variant="destructive">{error}</Alert>}
-            <Button loading={busy} onClick={send}>
-              Confirm request
-            </Button>
+            {l.sample ? (
+              <>
+                <Text>
+                  For a live listing, the supplier would confirm the time before you collect and pay in
+                  person.
+                </Text>
+                <Button onClick={() => open(null)}>Done</Button>
+              </>
+            ) : (
+              <>
+                <Text>Pay the supplier at pickup</Text>
+                {error && <Alert variant="destructive">{error}</Alert>}
+                <Button loading={busy} onClick={send}>
+                  Confirm request
+                </Button>
+              </>
+            )}
           </div>
         </Modal>
       )}

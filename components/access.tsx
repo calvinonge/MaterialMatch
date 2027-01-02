@@ -1,25 +1,31 @@
-import { useClerk, useSignIn, useSignUp } from '@clerk/nextjs'
-import { useState } from 'react'
+import {
+  ClerkFailed,
+  SignIn,
+  SignUp,
+  TaskChooseOrganization,
+  TaskResetPassword,
+  TaskSetupMFA,
+  useClerk,
+  useSession,
+  useSignIn,
+  useSignUp,
+} from '@clerk/nextjs'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { Alert, Button, Form, Input, Label, Select, Text, ArrowRight } from '@/components/ui'
 import { Modal } from './common'
+import { demoAccounts } from '@/lib/workshops'
 
 export type Mode = 'demo' | 'clerk' | 'disabled'
-type AccessProps = { user: string | null; done: () => void; close: () => void }
-const ids = ['buyer', 'buyer2', 'supplier', 'supplier2', 'supplier3', 'supplier4', 'supplier5']
-const names = [
-  'Buyer',
-  'Second buyer',
-  'Supplier · Ply & Pin Workshop',
-  'Supplier · Stillgrain Furniture',
-  'Supplier · Foldline Garments',
-  'Supplier · Margin Press',
-  'Supplier · Threadleaf Bindery',
-]
+type AccessProps = {
+  user: string | null
+  done: (expected: string, signal: AbortSignal) => Promise<void>
+  close: () => void
+}
 export function Access({ mode, ...props }: AccessProps & { mode: Mode }) {
   return mode === 'demo' ? <Demo {...props} /> : <ClerkAccess {...props} />
 }
 function Demo({ user, done, close }: AccessProps) {
-  const [id, set] = useState(user || ids[0]),
+  const [id, set] = useState(user || 'buyer'),
     [busy, pending] = useState(false),
     [error, fail] = useState('')
   async function login(id: string | null) {
@@ -31,7 +37,7 @@ function Demo({ user, done, close }: AccessProps) {
         body: JSON.stringify({ id }),
       })
       if (!res.ok) throw Error()
-      if (id) done()
+      if (id) await done(id, new AbortController().signal)
       else {
         history.replaceState({}, '', '/')
         location.reload()
@@ -46,7 +52,7 @@ function Demo({ user, done, close }: AccessProps) {
     <Modal
       title={user ? 'Demo account' : 'Sign in'}
       close={close}
-      description="Explore with a demo account. All five businesses are fictional."
+      description="Explore with a demo account. All workshops and sample pickups are fictional."
     >
       <Form
         className="stack"
@@ -57,9 +63,9 @@ function Demo({ user, done, close }: AccessProps) {
       >
         <Label htmlFor="identity">Demo account</Label>
         <Select id="identity" value={id} onChange={(e) => set(e.target.value)}>
-          {ids.map((v, i) => (
+          {Object.entries(demoAccounts).map(([v, name]) => (
             <option key={v} value={v}>
-              {names[i]}
+              {name}
             </option>
           ))}
         </Select>
@@ -79,82 +85,227 @@ function Demo({ user, done, close }: AccessProps) {
     </Modal>
   )
 }
+
+type Step = 'password' | 'email' | 'code' | 'mfa' | 'totp' | 'details' | 'signup' | 'recovery'
+
+function check(error: { message?: string; longMessage?: string } | null | undefined) {
+  if (error) throw Error(error.longMessage || error.message || 'Verification failed. Try again.')
+}
+
 function ClerkAccess({ user, done, close }: AccessProps) {
   const clerk = useClerk()
-  const { signIn } = useSignIn(),
-    { signUp } = useSignUp()
-  const [stage, step] = useState<'email' | 'code' | 'mfa' | 'totp'>('email')
-  const [email, address] = useState(''),
-    [code, set] = useState(''),
-    [busy, pending] = useState(false),
-    [error, fail] = useState('')
-  const check = (error: { message?: string; longMessage?: string } | null | undefined) => {
-    if (error) throw Error(error.longMessage || error.message || 'Verification failed. Try again.')
+  const { isLoaded, session } = useSession()
+  const { signIn } = useSignIn()
+  const { signUp } = useSignUp()
+  const [stage, step] = useState<Step>('password')
+  const [email, address] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, pending] = useState(false)
+  const [error, fail] = useState('')
+  const [retry, setRetry] = useState(0)
+  const activeUser = session?.status === 'active' && !session.currentTask ? session.user.id : null
+  const returnTo = location.pathname.startsWith('//') ? '/' : location.pathname + location.search
+
+  // Clerk calls navigate *before* activation. Wait for its active session and
+  // completion of finalize() before asking the server to resume this action.
+  const synchronize = useEffectEvent(async (id: string, signal: AbortSignal) => {
+    try {
+      await done(id, signal)
+    } catch (e) {
+      if (!signal.aborted) fail(e instanceof Error ? e.message : 'Could not load your account.')
+    }
+  })
+  useEffect(() => {
+    if (user || !activeUser || busy) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => void synchronize(activeUser, controller.signal), 0)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [activeUser, busy, retry, user])
+
+  async function finish(flow: typeof signIn | typeof signUp) {
+    const result = await flow.finalize({
+      navigate: ({ decorateUrl }) => {
+        const destination = decorateUrl(returnTo)
+        if (new URL(destination, location.href).href !== new URL(returnTo, location.href).href) {
+          location.assign(destination)
+        }
+      },
+    })
+    check(result.error)
   }
-  async function submit(resend = false) {
+
+  function change(next: Step) {
+    fail('')
+    setCode('')
+    step(next)
+  }
+
+  async function submit(data: FormData, resend = false) {
+    if (busy || !isLoaded) return
     pending(true)
     fail('')
     try {
-      if (user) {
-        await clerk.signOut({ redirectUrl: '/' })
-        return
-      }
+      const identifier = email.trim()
+      const password = String(data.get('password') ?? '')
       if (stage === 'email' || resend) {
-        if (stage === 'email')
-          check((await signIn.create({ identifier: email, signUpIfMissing: true })).error)
+        if (stage === 'email') {
+          check((await signIn.create({ identifier, signUpIfMissing: true })).error)
+        }
         if (stage === 'mfa') check((await signIn.mfa.sendEmailCode()).error)
         else {
           check((await signIn.emailCode.sendCode()).error)
           step('code')
         }
-        set('')
+        setCode('')
         return
       }
-      const { error } =
-        stage === 'mfa'
-          ? await signIn.mfa.verifyEmailCode({ code })
-          : stage === 'totp'
-            ? await signIn.mfa.verifyTOTP({ code })
-            : await signIn.emailCode.verifyCode({ code })
-      const signup = error?.code === 'sign_up_if_missing_transfer'
-      if (signup) check((await signUp.create({ transfer: true })).error)
-      else check(error)
-      if (!signup && (signIn.status === 'needs_client_trust' || signIn.status === 'needs_second_factor')) {
-        set('')
-        if (signIn.supportedSecondFactors?.some((f) => f.strategy === 'email_code')) {
-          check((await signIn.mfa.sendEmailCode()).error)
-          step('mfa')
-          return
-        }
-        if (signIn.supportedSecondFactors?.some((f) => f.strategy === 'totp')) {
-          step('totp')
-          return
-        }
-        throw Error('This account requires another verification method. Contact support to continue.')
+
+      if (stage === 'details') {
+        const fields = signUp.missingFields
+        check(
+          (
+            await signUp.update({
+              ...(fields.includes('password') && { password }),
+              ...(fields.includes('first_name') && { firstName: String(data.get('firstName') ?? '').trim() }),
+              ...(fields.includes('last_name') && { lastName: String(data.get('lastName') ?? '').trim() }),
+            })
+          ).error
+        )
+        if (signUp.status === 'complete') await finish(signUp)
+        else change('signup')
+        return
       }
-      const flow = signup ? signUp : signIn
-      if (flow.status !== 'complete')
-        throw Error('Additional account details are required. Please contact support.')
-      const result = await flow.finalize({
-        navigate: ({ session }) => {
-          if (session?.currentTask) {
-            fail('Finish the required account task in Clerk before continuing.')
-            return
-          }
-          done()
-        },
-      })
+
+      const result =
+        stage === 'password'
+          ? await signIn.password({ emailAddress: identifier, password })
+          : stage === 'mfa'
+            ? await signIn.mfa.verifyEmailCode({ code: code.trim() })
+            : stage === 'totp'
+              ? await signIn.mfa.verifyTOTP({ code: code.trim() })
+              : await signIn.emailCode.verifyCode({ code: code.trim() })
+
+      if (stage === 'code' && result.error?.code === 'sign_up_if_missing_transfer') {
+        check((await signUp.create({ transfer: true })).error)
+        if (signUp.status === 'complete') await finish(signUp)
+        else if (
+          signUp.missingFields.length &&
+          signUp.missingFields.every((f) => ['password', 'first_name', 'last_name'].includes(f))
+        )
+          change('details')
+        else change('signup')
+        return
+      }
       check(result.error)
+      if (signIn.status === 'complete') {
+        await finish(signIn)
+      } else if (signIn.status === 'needs_client_trust' || signIn.status === 'needs_second_factor') {
+        if (signIn.supportedSecondFactors.some((f) => f.strategy === 'email_code')) {
+          change('mfa')
+          check((await signIn.mfa.sendEmailCode()).error)
+        } else if (signIn.supportedSecondFactors.some((f) => f.strategy === 'totp')) change('totp')
+        else change('recovery')
+      } else change('recovery')
     } catch (e) {
-      fail(e instanceof Error ? e.message : 'Could not verify. Try again.')
+      fail(e instanceof Error ? e.message : 'Could not sign in. Please try again.')
     } finally {
       pending(false)
     }
   }
+
+  async function signOut() {
+    pending(true)
+    try {
+      await clerk.signOut({ redirectUrl: '/' })
+    } catch {
+      fail('Could not sign out. Try again.')
+    } finally {
+      pending(false)
+    }
+  }
+
+  if (user)
+    return (
+      <Modal title="Your account" close={close}>
+        <Text>{clerk.user?.primaryEmailAddress?.emailAddress}</Text>
+        {error && <Alert>{error}</Alert>}
+        <Button disabled={!isLoaded} loading={busy} onClick={signOut}>
+          Sign out
+        </Button>
+      </Modal>
+    )
+  if (activeUser)
+    return (
+      <Modal title="Signing in" close={close}>
+        {error ? (
+          <>
+            <Alert variant="destructive">{error}</Alert>
+            <Button
+              onClick={() => {
+                fail('')
+                setRetry((v) => v + 1)
+              }}
+            >
+              Retry
+            </Button>
+            <Button variant="link" onClick={signOut}>
+              Sign out
+            </Button>
+          </>
+        ) : (
+          <Text role="status">Opening your account…</Text>
+        )}
+      </Modal>
+    )
+
+  const task = session?.currentTask?.key
+  if (task || stage === 'recovery' || stage === 'signup') {
+    const redirects = {
+      routing: 'hash' as const,
+      forceRedirectUrl: returnTo,
+      initialValues: { emailAddress: email.trim() },
+    }
+    return (
+      <Modal title="Continue to MaterialMatch" close={close}>
+        {task === 'choose-organization' ? (
+          <TaskChooseOrganization redirectUrlComplete={returnTo} />
+        ) : task === 'reset-password' ? (
+          <TaskResetPassword redirectUrlComplete={returnTo} />
+        ) : task === 'setup-mfa' ? (
+          <TaskSetupMFA redirectUrlComplete={returnTo} />
+        ) : stage === 'signup' ? (
+          <SignUp {...redirects} signInForceRedirectUrl={returnTo} />
+        ) : (
+          <SignIn {...redirects} withSignUp signUpForceRedirectUrl={returnTo} />
+        )}
+      </Modal>
+    )
+  }
+
+  const entering = stage === 'password' || stage === 'email'
+  const labels = {
+    password: 'Sign in',
+    email: 'Send code',
+    code: 'Continue',
+    mfa: 'Verify',
+    totp: 'Verify',
+    details: 'Create account',
+  }
   return (
     <Modal
       title={
-        user ? 'Your account' : stage === 'email' ? 'Sign in or create an account' : 'Verify your account'
+        stage === 'password'
+          ? 'Sign in'
+          : stage === 'email'
+            ? 'Continue with email'
+            : stage === 'details'
+              ? 'Finish creating your account'
+              : stage === 'totp'
+                ? 'Check your authenticator'
+                : 'Check your email'
       }
       close={close}
     >
@@ -162,29 +313,68 @@ function ClerkAccess({ user, done, close }: AccessProps) {
         className="stack"
         onSubmit={(e) => {
           e.preventDefault()
-          void submit()
+          void submit(new FormData(e.currentTarget))
         }}
       >
-        {user ? (
-          <Text>{clerk.user?.primaryEmailAddress?.emailAddress}</Text>
-        ) : stage === 'email' ? (
+        {entering ? (
           <>
             <Label htmlFor="email">Email address</Label>
             <Input
               id="email"
+              name="email"
               type="email"
               required
-              autoComplete="email"
+              autoComplete="username"
               value={email}
               onChange={(e) => address(e.target.value)}
+              disabled={busy}
             />
+            {stage === 'password' ? (
+              <>
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  disabled={busy}
+                />
+              </>
+            ) : (
+              <Text className="subtle">
+                We’ll send a one-time code. If you’re new, we’ll create your account after you verify your
+                email.
+              </Text>
+            )}
+          </>
+        ) : stage === 'details' ? (
+          <>
+            {signUp.missingFields.includes('first_name') && (
+              <Label>
+                First name
+                <Input required name="firstName" autoComplete="given-name" />
+              </Label>
+            )}
+            {signUp.missingFields.includes('last_name') && (
+              <Label>
+                Last name
+                <Input required name="lastName" autoComplete="family-name" />
+              </Label>
+            )}
+            {signUp.missingFields.includes('password') && (
+              <Label>
+                Create a password
+                <Input type="password" required name="password" autoComplete="new-password" />
+              </Label>
+            )}
           </>
         ) : (
           <>
             <Text>
               {stage === 'totp'
                 ? 'Use the code in your authenticator app.'
-                : 'Enter the code sent to ' + email + '.'}
+                : 'Enter the code sent to ' + email.trim() + '.'}
             </Text>
             <Label htmlFor="code">Verification code</Label>
             <Input
@@ -193,19 +383,43 @@ function ClerkAccess({ user, done, close }: AccessProps) {
               inputMode="numeric"
               autoComplete="one-time-code"
               value={code}
-              onChange={(e) => set(e.target.value)}
+              onChange={(e) => setCode(e.target.value)}
+              disabled={busy}
             />
           </>
         )}
         <div id="clerk-captcha" />
-        {error && <Alert>{error}</Alert>}
-        <Button type="submit" loading={busy}>
-          {user ? 'Sign out' : stage === 'email' ? 'Send code' : 'Verify code'}
+        <ClerkFailed>
+          <Alert>Sign-in couldn’t load. Refresh the page to try again.</Alert>
+        </ClerkFailed>
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <Button type="submit" disabled={!isLoaded} loading={busy}>
+          {labels[stage]}
         </Button>
-        {stage !== 'email' && (
-          <div className="row">
-            {stage !== 'totp' && (
-              <Button disabled={busy} variant="link" onClick={() => submit(true)}>
+        {entering ? (
+          <>
+            <Button
+              disabled={busy}
+              variant="outline"
+              onClick={() => change(stage === 'password' ? 'email' : 'password')}
+            >
+              {stage === 'password' ? 'Use an email code' : 'Use a password'}
+            </Button>
+            {stage === 'password' && (
+              <div className="between">
+                <Button disabled={busy} variant="link" onClick={() => change('email')}>
+                  Create account
+                </Button>
+                <Button disabled={busy} variant="link" onClick={() => change('recovery')}>
+                  Sign-in help
+                </Button>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="between">
+            {(stage === 'code' || stage === 'mfa') && (
+              <Button disabled={busy} variant="link" onClick={() => void submit(new FormData(), true)}>
                 Resend code
               </Button>
             )}
@@ -214,9 +428,8 @@ function ClerkAccess({ user, done, close }: AccessProps) {
               disabled={busy}
               onClick={async () => {
                 await signIn.reset()
-                fail('')
-                set('')
-                step('email')
+                if (stage === 'details') await signUp.reset()
+                change('email')
               }}
             >
               Change email

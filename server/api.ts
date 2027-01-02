@@ -41,7 +41,12 @@ async function readBody(request: Request, file: boolean) {
   }
 }
 
-export async function api(request: Request, path: string[], identity: () => Promise<string | null>) {
+export async function api(
+  request: Request,
+  path: string[],
+  identity: () => Promise<string | null>,
+  showSamples = false
+) {
   try {
     const user = await identity()
     const db = database()
@@ -51,7 +56,7 @@ export async function api(request: Request, path: string[], identity: () => Prom
         return new Response(new Uint8Array(bytes), { headers: { ...headers, 'Content-Type': 'image/webp' } })
       }
       check(path.length === 1 && path[0] === 'state', 'Unknown endpoint.', 404)
-      return json(market(db, user, path))
+      return json(market(db, user, path, undefined, Date.now, showSamples))
     }
     const site = request.headers.get('sec-fetch-site')
     check(!site || site === 'same-origin', 'Submit from this site.', 403)
@@ -59,7 +64,7 @@ export async function api(request: Request, path: string[], identity: () => Prom
     if (path.length === 1 && path[0] === 'photos') {
       return json(await upload(db, user, await readBody(request, true)))
     }
-    return json(market(db, user, path, await readBody(request, false)))
+    return json(market(db, user, path, await readBody(request, false), Date.now, showSamples))
   } catch (error) {
     if (error instanceof MarketError) return json({ error: error.message }, error.status)
     if (error instanceof ZodError) {
